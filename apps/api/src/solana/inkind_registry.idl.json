@@ -1,0 +1,324 @@
+{
+  "address": "6NaQrRo4M9zkcLgrxhs7r9mp3rbHnuMQK3jyMd9zDyeH",
+  "metadata": {
+    "name": "inkind_registry",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "InKind Registry — on-chain provenance records for group aid assignments"
+  },
+  "instructions": [
+    {
+      "name": "assign",
+      "docs": [
+        "Record a new group inkind assignment on-chain.",
+        "Called by the server (treasury signs) whenever `assignToGroups` runs."
+      ],
+      "discriminator": [
+        73,
+        66,
+        125,
+        203,
+        81,
+        41,
+        64,
+        135
+      ],
+      "accounts": [
+        {
+          "name": "treasury",
+          "docs": [
+            "Treasury keypair — pays for the record account."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "inkind_record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  110,
+                  107,
+                  105,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "project_id"
+              },
+              {
+                "kind": "arg",
+                "path": "inkind_id"
+              },
+              {
+                "kind": "arg",
+                "path": "group_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "project_id",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "inkind_id",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "group_id",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "inkind_name",
+          "type": {
+            "array": [
+              "u8",
+              64
+            ]
+          }
+        },
+        {
+          "name": "beneficiary_count",
+          "type": "u32"
+        },
+        {
+          "name": "total_tokens",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "update_assignment",
+      "docs": [
+        "Update an existing record (e.g. beneficiary count changed after re-import)."
+      ],
+      "discriminator": [
+        180,
+        60,
+        18,
+        84,
+        100,
+        171,
+        177,
+        238
+      ],
+      "accounts": [
+        {
+          "name": "treasury",
+          "docs": [
+            "Treasury keypair — authority check."
+          ],
+          "signer": true
+        },
+        {
+          "name": "inkind_record",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "beneficiary_count",
+          "type": "u32"
+        },
+        {
+          "name": "total_tokens",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "InKindRecord",
+      "discriminator": [
+        220,
+        164,
+        203,
+        141,
+        23,
+        80,
+        148,
+        12
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "InKindAssignedEvent",
+      "discriminator": [
+        1,
+        136,
+        79,
+        176,
+        50,
+        97,
+        77,
+        154
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "ZeroBeneficiaries",
+      "msg": "Beneficiary count must be greater than zero"
+    },
+    {
+      "code": 6001,
+      "name": "ZeroTokens",
+      "msg": "Total tokens must be greater than zero"
+    }
+  ],
+  "types": [
+    {
+      "name": "InKindAssignedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "project_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "inkind_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "group_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "beneficiary_count",
+            "type": "u32"
+          },
+          {
+            "name": "total_tokens",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InKindRecord",
+      "docs": [
+        "On-chain record of a group inkind assignment.",
+        "PDA: seeds = [b\"inkind\", project_id, inkind_id, group_id]",
+        "",
+        "One record per (project, inkind, group) triple. If the same inkind is",
+        "assigned to the same group again (re-assignment), the record is updated",
+        "in place via the `update_assignment` instruction."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "project_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "inkind_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "group_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "inkind_name",
+            "docs": [
+              "UTF-8 name of the inkind item, padded to 64 bytes."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "beneficiary_count",
+            "type": "u32"
+          },
+          {
+            "name": "total_tokens",
+            "type": "u64"
+          },
+          {
+            "name": "assigned_at",
+            "type": "i64"
+          },
+          {
+            "name": "updated_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ]
+}

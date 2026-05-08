@@ -1,0 +1,20 @@
+[package]
+name = "inkind_registry"
+version = "0.1.0"
+description = "InKind Registry — on-chain provenance records for group aid assignments"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "inkind_registry"
+
+[features]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+cpi = ["no-entrypoint"]
+default = []
+idl-build = ["anchor-lang/idl-build"]
+
+[dependencies]
+anchor-lang = { version = "0.31.1", features = ["init-if-needed"] }

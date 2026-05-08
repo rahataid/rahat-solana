@@ -1,0 +1,728 @@
+{
+  "address": "4hgYThNjcdixcwyjD9pewQCkmqtdbNAkKeeAmQ6RR9vh",
+  "metadata": {
+    "name": "rahat_token",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "RAHAT Aid Token — SPL token mint, beneficiary minting, vendor transfer"
+  },
+  "instructions": [
+    {
+      "name": "initialize_mint",
+      "docs": [
+        "Called once per project. Creates the RAHAT SPL mint and the on-chain",
+        "state account.  The treasury keypair is the signer — it becomes the",
+        "mint authority and freeze authority."
+      ],
+      "discriminator": [
+        209,
+        42,
+        195,
+        4,
+        129,
+        85,
+        209,
+        44
+      ],
+      "accounts": [
+        {
+          "name": "treasury",
+          "docs": [
+            "The treasury keypair — pays for accounts and becomes mint authority."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "mint",
+          "docs": [
+            "The RAHAT SPL token mint — created in this instruction."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "rahat_state",
+          "docs": [
+            "On-chain state PDA for this project."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  97,
+                  104,
+                  97,
+                  116,
+                  95,
+                  115,
+                  116,
+                  97,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "project_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "rent",
+          "address": "SysvarRent111111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "project_id",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "mint_to_beneficiary",
+      "docs": [
+        "Mint [amount] RAHAT tokens to a beneficiary's Associated Token Account.",
+        "The treasury must sign.  The beneficiary's ATA is created if it does not",
+        "already exist (init_if_needed)."
+      ],
+      "discriminator": [
+        160,
+        113,
+        43,
+        136,
+        123,
+        81,
+        42,
+        197
+      ],
+      "accounts": [
+        {
+          "name": "treasury",
+          "docs": [
+            "Treasury keypair — must match state.treasury."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "beneficiary_wallet",
+          "docs": [
+            "The beneficiary's Solana wallet (custodial, server-held)."
+          ]
+        },
+        {
+          "name": "mint",
+          "docs": [
+            "The RAHAT mint."
+          ],
+          "writable": true
+        },
+        {
+          "name": "beneficiary_ata",
+          "docs": [
+            "Beneficiary's Associated Token Account — created if absent."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "beneficiary_wallet"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "rahat_state",
+          "docs": [
+            "On-chain state for this project."
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "rent",
+          "address": "SysvarRent111111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "inkind_id",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "set_redemption_enabled",
+      "docs": [
+        "Toggle the redemption_enabled flag. Called by the treasury after a",
+        "trigger fires and the activation phase goes ACTIVE."
+      ],
+      "discriminator": [
+        248,
+        119,
+        45,
+        169,
+        27,
+        133,
+        107,
+        75
+      ],
+      "accounts": [
+        {
+          "name": "treasury",
+          "docs": [
+            "Treasury keypair — must match state.treasury."
+          ],
+          "signer": true
+        },
+        {
+          "name": "rahat_state",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "enabled",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "transfer_to_vendor",
+      "docs": [
+        "Transfer [amount] RAHAT tokens from a beneficiary's ATA to a vendor's ATA.",
+        "The beneficiary must sign (server decrypts custodial key and signs).",
+        "Requires redemption_enabled = true on the state account."
+      ],
+      "discriminator": [
+        19,
+        57,
+        173,
+        16,
+        5,
+        201,
+        188,
+        82
+      ],
+      "accounts": [
+        {
+          "name": "beneficiary_wallet",
+          "docs": [
+            "Beneficiary keypair — server decrypts custodial key and signs."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "vendor_wallet",
+          "docs": [
+            "Vendor's non-custodial wallet."
+          ]
+        },
+        {
+          "name": "mint",
+          "docs": [
+            "The RAHAT mint."
+          ]
+        },
+        {
+          "name": "beneficiary_ata",
+          "docs": [
+            "Beneficiary's ATA (source of transfer)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "beneficiary_wallet"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "vendor_ata",
+          "docs": [
+            "Vendor's ATA (destination). Created if absent — treasury pays."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "vendor_wallet"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "treasury",
+          "docs": [
+            "Treasury pays for potential vendor ATA creation."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "rahat_state",
+          "docs": [
+            "On-chain state."
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "rent",
+          "address": "SysvarRent111111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "RahatState",
+      "discriminator": [
+        69,
+        234,
+        104,
+        10,
+        248,
+        179,
+        171,
+        141
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "MintEvent",
+      "discriminator": [
+        197,
+        144,
+        146,
+        149,
+        66,
+        164,
+        95,
+        16
+      ]
+    },
+    {
+      "name": "RedemptionEvent",
+      "discriminator": [
+        72,
+        165,
+        70,
+        6,
+        179,
+        67,
+        82,
+        183
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "ZeroAmount",
+      "msg": "Amount must be greater than zero"
+    },
+    {
+      "code": 6001,
+      "name": "Unauthorized",
+      "msg": "Signer is not the project treasury"
+    },
+    {
+      "code": 6002,
+      "name": "RedemptionNotEnabled",
+      "msg": "Redemption is not currently enabled for this project"
+    }
+  ],
+  "types": [
+    {
+      "name": "MintEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "treasury",
+            "type": "pubkey"
+          },
+          {
+            "name": "beneficiary",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "inkind_id",
+            "type": "string"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RahatState",
+      "docs": [
+        "Per-project state account that tracks the treasury and mint.",
+        "PDA: seeds = [b\"rahat_state\", project_id]"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "project_id",
+            "docs": [
+              "The project identifier (UUID as bytes truncated to 32)"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "treasury",
+            "docs": [
+              "The treasury pubkey (signs mints/transfers)"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "docs": [
+              "The RAHAT SPL token mint"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "redemption_enabled",
+            "docs": [
+              "Whether beneficiary redemptions are currently enabled"
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RedemptionEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "beneficiary",
+            "type": "pubkey"
+          },
+          {
+            "name": "vendor",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    }
+  ]
+}

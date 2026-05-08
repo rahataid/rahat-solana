@@ -1,0 +1,399 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum BeneficiarySource {
+  EXCEL_IMPORT
+  WALK_IN
+  MANUAL
+}
+
+enum ProjectType {
+  FLOOD
+  HEATWAVE
+  CUSTOM
+}
+
+enum ProjectStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum SensorType {
+  RIVER_GAUGE
+  HEAT_INDEX
+  RAINFALL
+  CUSTOM
+}
+
+enum PhaseStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+}
+
+enum TriggerLogic {
+  OR
+  AND
+}
+
+enum TriggerOp {
+  GT
+  GTE
+  LT
+  LTE
+  EQ
+}
+
+enum TriggerType {
+  AUTOMATIC
+  MANUAL
+}
+
+enum TriggerStatus {
+  ARMED
+  THRESHOLD_MET
+  FIRED
+  DISMISSED
+  DISARMED
+}
+
+enum InKindType {
+  PRE_DEFINED
+  WALK_IN
+}
+
+enum InKindStatus {
+  DRAFT
+  ASSIGNED
+  DISBURSED
+  PARTIALLY_REDEEMED
+  FULLY_REDEEMED
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  REDEEMABLE
+  REDEEMED
+  EXPIRED
+}
+
+enum TxType {
+  MINT
+  TRANSFER_TO_BENEFICIARY
+  REDEMPTION_TO_VENDOR
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  PROJECT_MANAGER
+  FIELD_WORKER
+  VENDOR
+}
+
+enum NotificationType {
+  TRIGGER_THRESHOLD_MET
+  PHASE_ACTIVATED
+  INKIND_ASSIGNED
+  WALLET_CREATED
+  IMPORT_COMPLETE
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Models
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         UserRole  @default(FIELD_WORKER)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+
+  projectRoles UserProjectRole[]
+  auditLogs    AuditLog[]
+}
+
+model UserProjectRole {
+  userId    String
+  projectId String
+  role      UserRole
+  user      User    @relation(fields: [userId], references: [id])
+  project   Project @relation(fields: [projectId], references: [id])
+
+  @@id([userId, projectId])
+}
+
+model Beneficiary {
+  id                  String           @id @default(cuid())
+  name                String
+  address             String
+  phone               String
+  age                 Int
+  govtId              String           @unique
+  source              BeneficiarySource @default(EXCEL_IMPORT)
+
+  walletAddress       String?          @unique
+  encryptedPrivateKey String?
+
+  groupId             String?
+  group               Group?           @relation(fields: [groupId], references: [id])
+
+  projectAssignments  ProjectBeneficiary[]
+  inkindAssignments   InKindAssignment[]
+  tokenTransactions   TokenTransaction[]
+  vendorRedemptions   VendorRedemption[]
+
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+}
+
+model Group {
+  id            String         @id @default(cuid())
+  name          String         @unique
+  description   String?
+  beneficiaries Beneficiary[]
+  projects      ProjectGroup[]
+  createdAt     DateTime       @default(now())
+}
+
+model Sensor {
+  id          String          @id @default(cuid())
+  name        String
+  location    String
+  type        SensorType
+  description String?
+  isActive    Boolean         @default(true)
+
+  projects    Project[]
+  readings    SensorReading[]
+  triggers    Trigger[]
+}
+
+model SensorReading {
+  id         String   @id @default(cuid())
+  sensorId   String
+  metric     String
+  value      Float
+  unit       String
+  recordedAt DateTime
+
+  sensor     Sensor   @relation(fields: [sensorId], references: [id])
+}
+
+model Project {
+  id           String        @id @default(cuid())
+  name         String
+  type         ProjectType
+  description  String?
+  status       ProjectStatus @default(DRAFT)
+  coverageArea String?
+
+  treasuryAddress          String?
+  encryptedTreasuryPrivKey String?
+
+  sensorId     String?
+  sensor       Sensor?       @relation(fields: [sensorId], references: [id])
+
+  groups        ProjectGroup[]
+  beneficiaries ProjectBeneficiary[]
+  phases        Phase[]
+  triggers      Trigger[]
+  inkinds       InKind[]
+  vendorProjects VendorProject[]
+  userProjectRoles UserProjectRole[]
+  tokenTransactions TokenTransaction[]
+
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model ProjectGroup {
+  projectId  String
+  groupId    String
+  assignedAt DateTime @default(now())
+  assignedBy String
+
+  project    Project  @relation(fields: [projectId], references: [id])
+  group      Group    @relation(fields: [groupId], references: [id])
+
+  @@id([projectId, groupId])
+}
+
+model ProjectBeneficiary {
+  projectId     String
+  beneficiaryId String
+  assignedAt    DateTime         @default(now())
+  source        BeneficiarySource
+
+  project       Project      @relation(fields: [projectId], references: [id])
+  beneficiary   Beneficiary  @relation(fields: [beneficiaryId], references: [id])
+
+  @@id([projectId, beneficiaryId])
+}
+
+model Phase {
+  id             String       @id @default(cuid())
+  projectId      String
+  name           String
+  order          Int
+  status         PhaseStatus  @default(PENDING)
+  isTriggerPhase Boolean      @default(false)
+  triggerLogic   TriggerLogic @default(OR)
+  activatedAt    DateTime?
+  activatedBy    String?
+
+  project        Project      @relation(fields: [projectId], references: [id])
+  triggers       Trigger[]
+  auditLogs      AuditLog[]
+
+  @@unique([projectId, order])
+}
+
+model Trigger {
+  id             String        @id @default(cuid())
+  projectId      String
+  phaseId        String
+  name           String
+  sensorId       String
+  metric         String
+  operator       TriggerOp
+  thresholdValue Float
+  type           TriggerType
+  status         TriggerStatus @default(ARMED)
+  firedAt        DateTime?
+  firedValue     Float?
+
+  project        Project       @relation(fields: [projectId], references: [id])
+  phase          Phase         @relation(fields: [phaseId], references: [id])
+  sensor         Sensor        @relation(fields: [sensorId], references: [id])
+  notifications  Notification[]
+}
+
+model InKind {
+  id                     String       @id @default(cuid())
+  projectId              String
+  name                   String
+  description            String?
+  type                   InKindType
+  quantityPerBeneficiary Int          @default(1)
+  totalStock             Int
+  status                 InKindStatus @default(DRAFT)
+
+  project                Project      @relation(fields: [projectId], references: [id])
+  assignments            InKindAssignment[]
+  tokenTransactions      TokenTransaction[]
+}
+
+model InKindAssignment {
+  id            String           @id @default(cuid())
+  inkindId      String
+  beneficiaryId String
+  groupId       String?
+  quantity      Int
+  status        AssignmentStatus @default(ASSIGNED)
+  redeemedAt    DateTime?
+  onChainTxSig  String?
+
+  inkind        InKind       @relation(fields: [inkindId], references: [id])
+  beneficiary   Beneficiary  @relation(fields: [beneficiaryId], references: [id])
+
+  vendorRedemption VendorRedemption?
+}
+
+model TokenTransaction {
+  id            String    @id @default(cuid())
+  beneficiaryId String?
+  vendorId      String?
+  inkindId      String?
+  projectId     String
+  fromAddress   String
+  toAddress     String
+  amount        Int
+  txType        TxType
+  onChainSig    String    @unique
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  beneficiary   Beneficiary? @relation(fields: [beneficiaryId], references: [id])
+  project       Project      @relation(fields: [projectId], references: [id])
+  inkind        InKind?      @relation(fields: [inkindId], references: [id])
+}
+
+model Vendor {
+  id            String    @id @default(cuid())
+  name          String
+  phone         String
+  address       String
+  walletAddress String?   @unique
+  isActive      Boolean   @default(true)
+  userId        String?   @unique  // linked User account for vendor app login
+
+  projects      VendorProject[]
+  redemptions   VendorRedemption[]
+  createdAt     DateTime  @default(now())
+}
+
+model VendorProject {
+  vendorId  String
+  projectId String
+  vendor    Vendor  @relation(fields: [vendorId], references: [id])
+  project   Project @relation(fields: [projectId], references: [id])
+
+  @@id([vendorId, projectId])
+}
+
+model VendorRedemption {
+  id                 String   @id @default(cuid())
+  vendorId           String
+  beneficiaryId      String
+  inkindAssignmentId String   @unique
+  projectId          String
+  tokenAmount        Int
+  onChainSig         String   @unique
+  redeemedAt         DateTime @default(now())
+
+  vendor             Vendor           @relation(fields: [vendorId], references: [id])
+  beneficiary        Beneficiary      @relation(fields: [beneficiaryId], references: [id])
+  inkindAssignment   InKindAssignment @relation(fields: [inkindAssignmentId], references: [id])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  type      NotificationType
+  title     String
+  message   String
+  projectId String?
+  triggerId String?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  trigger   Trigger?         @relation(fields: [triggerId], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  user       User?    @relation(fields: [userId], references: [id])
+  phase      Phase?   @relation(fields: [entityId], references: [id], map: "AuditLog_phaseId_fkey")
+}
